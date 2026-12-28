@@ -10,13 +10,33 @@
 DInputBackend::DInputBackend(InputSource **input_sources, size_t input_source_count, bool nerfOn)
     : CommunicationBackend(input_sources, input_source_count) {
     _gamepad = new TUGamepad();
+#ifdef HAYBOX_MACOS_HID
+    TinyUSBDevice.detach();
+    TinyUSBDevice.setProductDescriptor("HayBox Bubblebox");
+#endif
     _gamepad->begin();
+#ifdef HAYBOX_MACOS_HID
+    delay(100);
+    TinyUSBDevice.attach();
+#endif
 
     _nerfOn = nerfOn;
 
     while (!USBDevice.mounted()) {
         delay(1);
     }
+#ifdef HAYBOX_MACOS_HID
+    // Start with the neutral report prepared by begin(). Pico setup installs
+    // CarVac's Melee mode after this constructor returns. Do not start timing
+    // the host or call the mode-dependent limiter until Z has been released.
+    do {
+        ScanInputs(InputScanSpeed::FAST);
+        if (_gamepad->ready()) {
+            _gamepad->sendState();
+        }
+        delay(1);
+    } while (_inputs.z);
+#endif
 }
 
 DInputBackend::~DInputBackend() {
@@ -106,8 +126,13 @@ void DInputBackend::SendReport() {
                 _gamepad->leftYAxis(255 - nerfedOutputs.leftStickY);
                 _gamepad->rightXAxis(nerfedOutputs.rightStickX);
                 _gamepad->rightYAxis(255 - nerfedOutputs.rightStickY);
+#ifdef HAYBOX_MACOS_HID
+                _gamepad->triggerLAnalog(nerfedOutputs.triggerLDigital ? 255 : nerfedOutputs.triggerLAnalog);
+                _gamepad->triggerRAnalog(nerfedOutputs.triggerRDigital ? 255 : nerfedOutputs.triggerRAnalog);
+#else
                 _gamepad->triggerLAnalog(nerfedOutputs.triggerLAnalog + 1);
                 _gamepad->triggerRAnalog(nerfedOutputs.triggerRAnalog + 1);
+#endif
 
                 // D-pad Hat Switch
                 _gamepad->hatSwitch(nerfedOutputs.dpadLeft, nerfedOutputs.dpadRight, nerfedOutputs.dpadDown, nerfedOutputs.dpadUp);
@@ -132,8 +157,13 @@ void DInputBackend::SendReport() {
                 _gamepad->leftYAxis(255 - _outputs.leftStickY);
                 _gamepad->rightXAxis(_outputs.rightStickX);
                 _gamepad->rightYAxis(255 - _outputs.rightStickY);
+#ifdef HAYBOX_MACOS_HID
+                _gamepad->triggerLAnalog(_outputs.triggerLDigital ? 255 : _outputs.triggerLAnalog);
+                _gamepad->triggerRAnalog(_outputs.triggerRDigital ? 255 : _outputs.triggerRAnalog);
+#else
                 _gamepad->triggerLAnalog(_outputs.triggerLAnalog + 1);
                 _gamepad->triggerRAnalog(_outputs.triggerRAnalog + 1);
+#endif
 
                 // D-pad Hat Switch
                 _gamepad->hatSwitch(_outputs.dpadLeft, _outputs.dpadRight, _outputs.dpadDown, _outputs.dpadUp);

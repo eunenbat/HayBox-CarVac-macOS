@@ -1,3 +1,76 @@
+# Bubblebox on macOS · CarVac edition
+
+This independent port starts from [CarVac’s HayBox Limited Edition at e0e6cbb](https://github.com/CarVac/HayBox/tree/e0e6cbb3703880de86325a6002bd64238fd1b652).
+It brings the USB gamepad support and Dolphin profiles from
+[HayBox-macOS](https://github.com/eunenbat/HayBox-macOS) to the standard Pico pinout.
+Use the **pico-macos** build for this port. Upstream downloads below are different builds.
+
+## Connect and play
+
+| Action | Buttons |
+| --- | --- |
+| Connect to a Mac | Hold **Z** while plugging in, then release. The device appears as HayBox Bubblebox and starts in Melee. |
+| Connect to Windows | Plug in normally for XInput. |
+| Melee | Start + Mod X + **L shield** |
+| Project M / Project+ | Start + Mod X + **Left** |
+| Fightstick | Start + Mod X + **Right** |
+| Enter BOOTSEL from this firmware | Hold **Start** while plugging in. |
+
+The USB gamepad sends neutral reports until Z is released. The Mac build uses one
+unnumbered HID gamepad report, disables keyboard modes and keeps the serial input viewer.
+Digital trigger presses use full travel as in XInput. Project M uses a direct Z press.
+The separate stock Pico build retains CarVac’s original behavior.
+
+## Dolphin profiles
+
+Copy the matching file into the user folder below. Reopen Dolphin, choose Standard
+Controller for Port 1, click Configure, select the profile and click Load.
+Check the device dropdown after loading if the controller index differs.
+
+| Build | Profile and device |
+| --- | --- |
+| Stable Slippi | [Bubblebox_macOS.ini](dolphin/Bubblebox_macOS.ini) · `Input/0/HayBox Bubblebox` |
+| Brawl Online, Project M only | [Bubblebox_PM_Direct.ini](dolphin/Bubblebox_PM_Direct.ini) · `SDL/0/Raspberry Pi HayBox Bubblebox` |
+
+- Stable Slippi uses `~/Library/Application Support/com.project-slippi.dolphin/netplay/User/Config/Profiles/GCPad/`.
+- Brawl Online uses `~/Library/Application Support/Brawl Online/netplay/User/Config/Profiles/GCPad/`.
+
+The Project M profile uses direct stick inputs and turns D-pad Up into a second
+light shield. This removes Up taunt. Keep this profile out of Melee.
+
+## Competitive scope
+
+The Melee code, neutral SOCD selection, stick limits and timing calculations come
+from the pinned CarVac commit. The HID path calls `limitOutputs` before mapping
+Melee controls. Console and XInput backends are unchanged. Use the Melee mode
+for Melee and avoid changing modes during play.
+
+This port has no independent tournament certification. In particular, CarVac's
+Pico mapping still assigns separate light and mid shield buttons to analog R
+(values 49 and 94). Check that behavior with the organizer against the
+[analog trigger rule](https://github.com/CarVac/MeleeConchRuleset/blob/0ffc24db9f604d2ef26e09ac1b50c12bf3ab6030/ruleset.md#digital-input-analog-trigger-output).
+The tests below simulate inputs and inspect the compiled USB descriptor.
+Physical testing of this port is pending.
+
+## Build, check and flash
+
+Run these commands at the repository root with PlatformIO, a C++20 compiler
+and Python with pyelftools installed.
+
+```sh
+sh tests/run_host.sh
+pio run -e pico-macos
+python tests/check_macos_hid.py
+```
+
+For a Bubblebox already running the previous HayBox-macOS build, hold **C-Down**
+while plugging in to enter BOOTSEL. Copy `.pio/build/pico-macos/firmware.uf2`
+to RPI-RP2. After switching to this build, use **Start** on connection to enter
+BOOTSEL again. The board's physical BOOTSEL button also works if accessible.
+Keep the previous UF2 available for rollback.
+
+## Upstream documentation
+
 # HayBox Limited Edition
 
 This is a firmware designed to comply with the proposed controller ruleset for Melee based on Haystack's HayBox.

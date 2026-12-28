@@ -27,6 +27,13 @@ SOFTWARE.
 #include <Arduino.h>
 #include <TUCompositeHID.hpp>
 
+#ifdef HAYBOX_MACOS_HID
+// The hat uses 1..8 for directions and 0 for neutral.
+#define HAT_FLAGS (HID_DATA | HID_VARIABLE | HID_ABSOLUTE | HID_NULL_STATE)
+#else
+#define HAT_FLAGS (HID_DATA | HID_VARIABLE | HID_ABSOLUTE)
+#endif
+
 // clang-format off
 
 #define HID_REPORT_DESC(...) \
@@ -57,7 +64,7 @@ SOFTWARE.
         HID_PHYSICAL_MAX_N ( 315, 2                                 ) ,\
         HID_REPORT_COUNT   ( 1                                      ) ,\
         HID_REPORT_SIZE    ( 8                                      ) ,\
-        HID_INPUT          ( HID_DATA | HID_VARIABLE | HID_ABSOLUTE ) ,\
+        HID_INPUT          ( HAT_FLAGS ) ,\
         /* 16 bit Button Map */ \
         HID_USAGE_PAGE     ( HID_USAGE_PAGE_BUTTON                  ) ,\
         HID_USAGE_MIN      ( 1                                      ) ,\
@@ -71,7 +78,12 @@ SOFTWARE.
 
 // clang-format on
 
+#ifdef HAYBOX_MACOS_HID
+static_assert(sizeof(gamepad_report_t) == 15, "Unexpected HID gamepad layout");
+uint8_t TUGamepad::_descriptor[] = { HID_REPORT_DESC() };
+#else
 uint8_t TUGamepad::_descriptor[] = { HID_REPORT_DESC(HID_REPORT_ID(_report_id)) };
+#endif
 
 TUGamepad::TUGamepad() {}
 
@@ -91,11 +103,16 @@ bool TUGamepad::ready() {
 };
 
 bool TUGamepad::sendState() {
+#ifdef HAYBOX_MACOS_HID
+    return TUCompositeHID::_usb_hid.sendReport(0, &_report, sizeof(gamepad_report_t));
+#else
     return TUCompositeHID::_usb_hid.sendReport(_report_id, &_report, sizeof(gamepad_report_t));
+#endif
 }
 
 void TUGamepad::resetInputs() {
     releaseAll();
+    hatSwitch(GAMEPAD_HAT_CENTERED);
     leftXAxis(128);
     leftYAxis(128);
     rightXAxis(128);

@@ -43,7 +43,11 @@ void select_mode(CommunicationBackend *backend) {
                 backend,
                 new ProjectM(
                     socd::SOCD_2IP_NO_REAC,
+#ifdef HAYBOX_MACOS_HID
+                    { .true_z_press = true, .ledgedash_max_jump_traj = true }
+#else
                     { .true_z_press = false, .ledgedash_max_jump_traj = true }
+#endif
                 )
             );
         } else if (inputs.down) {
@@ -55,7 +59,7 @@ void select_mode(CommunicationBackend *backend) {
             set_mode(backend, new RivalsOfAether(socd::SOCD_2IP));
 #endif
         }
-#ifndef SMOL_FLASH
+#if !defined(SMOL_FLASH) && !defined(HAYBOX_MACOS_HID)
     } else if (inputs.mod_y && !inputs.mod_x && inputs.start) {
         if (inputs.l) {
             set_mode(backend, new DefaultKeyboardMode(socd::SOCD_2IP));
